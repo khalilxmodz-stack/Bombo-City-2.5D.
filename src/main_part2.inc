@@ -1,1 +1,2 @@
-// Game structures and SDL2 renderer are defined in main_part1.inc.\n
+// Continue the bc namespace opened around the shared renderer and game types.
+namespace bc {
