@@ -8,8 +8,8 @@ android {
         applicationId 'com.bombocity.game'
         minSdk 23
         targetSdk 35
-        versionCode 3
-        versionName '0.2.1'
+        versionCode 4
+        versionName '0.3.0'
         ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
         externalNativeBuild {
             cmake {
@@ -41,16 +41,24 @@ android {
 tasks.register('extractBomboAtlases') {
     def partsDir = file('../../assets/atlas-parts')
     def outputDir = file("$buildDir/generated/bomboAssets")
-    inputs.dir(partsDir)
+    // Use a file collection rather than inputs.dir(): a fresh checkout may
+    // legitimately have no atlas package yet. Missing optional art must not
+    // make Gradle configuration/validation fail.
+    inputs.files(fileTree(partsDir) { include 'part*' })
     outputs.dir(outputDir)
     doLast {
-        def parts = partsDir.exists() ? partsDir.listFiles().findAll { it.name.startsWith('part') }.sort { it.name } : []
+        outputDir.mkdirs()
+        def parts = partsDir.exists() ? partsDir.listFiles().findAll {
+            it.isFile() && it.name.startsWith('part')
+        }.sort { it.name } : []
         if (!parts.isEmpty()) {
             def encoded = parts.collect { it.getText('UTF-8').trim() }.join()
             def archive = file("$buildDir/atlas-cache/original-atlases.zip")
             archive.parentFile.mkdirs()
             archive.bytes = encoded.decodeBase64()
             copy { from zipTree(archive); into outputDir }
+        } else {
+            logger.lifecycle('No atlas-parts package found; APK will use the renderer fallback art.')
         }
     }
 }
