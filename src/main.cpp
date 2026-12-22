@@ -1,0 +1,6 @@
+#include "main_part1.inc"
+#include "main_part2.inc"
+#include "main_part3.inc"
+#include "main_part4.inc"
+#include "main_part5.inc"
+#include "main_part6.inc"

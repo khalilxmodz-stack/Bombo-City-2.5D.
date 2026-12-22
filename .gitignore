@@ -1,0 +1,7 @@
+build/
+bombo_save.dat
+*.o
+*.a
+*.so
+*.exe
+assets/source/index.html
