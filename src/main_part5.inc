@@ -62,10 +62,7 @@
     void updateWanted(float dt){if(player.wanted>0){bool nearby=false;for(auto& n:npcs)if(n.alive&&n.type==2&&distance(n.p,player.p)<520){nearby=true;break;}if(!nearby)player.wanted=std::max(0.0f,player.wanted-dt*.025f);policeTimer+=dt;if(policeTimer>15&&player.wanted<.5f){player.wanted=0;policeTimer=0;}}}
     void updateDelivery(float){if(!delivery)return;if(distance(player.p,deliveryTarget)<95&&player.car>=0){player.cash+=deliveryReward;delivery=false;hasGps=false;notice("CAR DELIVERED  +$"+std::to_string(deliveryReward));}}
     void restart(){player=Player{};player.p={-72,28};screen=Screen::Playing;delivery=false;hasGps=false;bullets.clear();setupWeapons();generateCity();createTraffic();spawnNPCs();cameraX=player.p.x;cameraY=player.p.y;save();notice("CITY RESTARTED");}
-    void save(){std::ofstream f("bombo_save.dat");if(!f)return;f<<player.p.x<<' '<<player.p.y<<' '<<player.health<<' '<<player.cash<<' '<<player.wanted<<' '<<player.weapon<<' '<<hasGps<<' '<<gps.x<<' '<<gps.y<<'
-';for(auto&w:weapons)f<<w.owned<<' '<<w.ammo<<' '<<w.reserve<<'
-';for(auto&z:zones)f<<z.captured<<' '<<z.progress<<'
-';}
+    void save(){std::ofstream f("bombo_save.dat");if(!f)return;f<<player.p.x<<' '<<player.p.y<<' '<<player.health<<' '<<player.cash<<' '<<player.wanted<<' '<<player.weapon<<' '<<hasGps<<' '<<gps.x<<' '<<gps.y<<'\n';for(auto&w:weapons)f<<w.owned<<' '<<w.ammo<<' '<<w.reserve<<'\n';for(auto&z:zones)f<<z.captured<<' '<<z.progress<<'\n';}
     void loadSave(){std::ifstream f("bombo_save.dat");if(!f)return;int gpsFlag=0;f>>player.p.x>>player.p.y>>player.health>>player.cash>>player.wanted>>player.weapon>>gpsFlag>>gps.x>>gps.y;hasGps=gpsFlag!=0;for(auto&w:weapons){int own=0;f>>own>>w.ammo>>w.reserve;w.owned=own!=0;}for(auto&z:zones){int captured=0;if(f>>captured>>z.progress)z.captured=captured!=0;}if(!f||player.health<=0||player.health>100){player=Player{};return;}player.weapon=std::max(0,std::min(6,player.weapon));}
 
     void renderWorld(){renderer.camera={cameraX,cameraY};const float left=cameraX-renderer.width/2.0f-280,top=cameraY-renderer.height/2.0f-280;
