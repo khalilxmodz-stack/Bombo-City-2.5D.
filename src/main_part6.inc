@@ -51,7 +51,7 @@
         if(c.sprite==6){w=46;h=98;}
         if(c.tank){w=68;h=126;}
         if(c.aircraft){w=c.sprite==11?154.0f:120.0f;h=c.sprite==11?148.0f:130.0f;}
-        if(c.aircraft&&c.altitude>0)renderer.worldCircle(c.p,Math.max(22.0f,w*.32f),{.01f,.02f,.02f,.28f},true);
+        if(c.aircraft&&c.altitude>0)renderer.worldCircle(c.p,std::max(22.0f,w*.32f),{.01f,.02f,.02f,.28f},true);
         Vec2 shown=c.p;shown.y-=c.altitude;
         // Ground shadow, then the correct cropped frame from the source atlas.
         renderer.worldCircle({c.p.x,c.p.y+10},std::max(12.0f,w*.34f),{.01f,.015f,.015f,.32f},true);
@@ -62,7 +62,7 @@
             renderer.worldRect(shown.x-w*.5f,shown.y-h*.5f,w,h,body);
             renderer.worldRect(shown.x-w*.29f,shown.y-h*.26f,w*.58f,h*.36f,{.11f,.19f,.21f,1});
         }
-        if(c.controlled)renderer.worldCircle(c.p,Math.max(w,h)*.60f,{.25f,1,.8f,.85f},false);
+        if(c.controlled)renderer.worldCircle(c.p,std::max(w,h)*.60f,{.25f,1,.8f,.85f},false);
     }
     void drawNpc(const Npc& n){
         const int row=n.type==0?1:(n.type==1?2:3);
