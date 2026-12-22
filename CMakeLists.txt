@@ -10,12 +10,12 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 find_package(OpenGL REQUIRED)
 find_package(PkgConfig REQUIRED)
 
-set(BOMBO_SOURCE_HTML "\${CMAKE_CURRENT_SOURCE_DIR}/assets/source/index.html")
-if(EXISTS "\${BOMBO_SOURCE_HTML}")
+set(BOMBO_SOURCE_HTML "${CMAKE_CURRENT_SOURCE_DIR}/assets/source/index.html")
+if(EXISTS "${BOMBO_SOURCE_HTML}")
     find_package(Python3 REQUIRED COMPONENTS Interpreter)
     execute_process(
-        COMMAND \${Python3_EXECUTABLE} \${CMAKE_CURRENT_SOURCE_DIR}/tools/extract_assets.py
-                \${BOMBO_SOURCE_HTML} --output \${CMAKE_CURRENT_SOURCE_DIR}/assets/atlases
+        COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tools/extract_assets.py
+                ${BOMBO_SOURCE_HTML} --output ${CMAKE_CURRENT_SOURCE_DIR}/assets/atlases
         RESULT_VARIABLE BOMBO_ASSET_EXTRACT_RESULT
     )
     if(NOT BOMBO_ASSET_EXTRACT_RESULT EQUAL 0)
@@ -32,7 +32,7 @@ add_executable(bombo-city
 )
 target_include_directories(bombo-city PRIVATE include)
 target_link_libraries(bombo-city PRIVATE PkgConfig::SDL2 PkgConfig::SDL2_IMAGE OpenGL::GL)
-target_compile_definitions(bombo-city PRIVATE BOMBO_ASSET_DIR="\${CMAKE_CURRENT_SOURCE_DIR}/assets")
+target_compile_definitions(bombo-city PRIVATE BOMBO_ASSET_DIR="${CMAKE_CURRENT_SOURCE_DIR}/assets")
 if(MSVC)
     target_compile_options(bombo-city PRIVATE /W4)
 else()
