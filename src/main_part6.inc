@@ -149,7 +149,11 @@
 #if defined(__ANDROID__)
 extern "C" int SDL_main(int argc,char**argv){
 #else
+#ifdef __ANDROID__
+extern "C" int SDL_main(int argc,char**argv){
+#else
 int main(int argc,char**argv){
+#endif
 #endif
     (void)argc;(void)argv;
     if(SDL_Init(SDL_INIT_VIDEO|SDL_INIT_TIMER|SDL_INIT_EVENTS)!=0){std::cerr<<"SDL init failed: "<<SDL_GetError()<<'\n';return 1;}
