@@ -29,7 +29,7 @@ The original KIX CITY HTML stores its artwork in four embedded atlases. To use t
 You can also run:
 python3 tools/extract_assets.py assets/source/index.html --output assets/atlases
 
-It writes sprites.png, ground.png, extra.png and walk.png. The script uses nearest-neighbour resizing to keep pixel edges crisp. Without the original HTML/atlas files, the game still launches using fallback geometric art.
+It writes sprites.png, ground.png, extra.png and walk.png. The extractor preserves the original source dimensions and colour depth. OpenGL applies nearest-neighbour filtering at draw time to keep pixel edges crisp. Without the original HTML/atlas files, the game still launches using fallback geometric art.
 
 ## Build
 Ubuntu / Debian:

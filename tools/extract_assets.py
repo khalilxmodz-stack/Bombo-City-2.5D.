@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Extract the four original WebP atlases embedded in KIX CITY's HTML file."""
+"""Extract the original full-resolution WebP atlases embedded in KIX CITY's HTML file."""
 from __future__ import annotations
 
 import argparse
@@ -44,17 +44,9 @@ def main() -> int:
         try:
             payload = base64.b64decode(match.group(1), validate=True)
             with Image.open(BytesIO(payload)) as image:
+                # Preserve the original source dimensions and colour depth. Pixel-art
+                # filtering is applied by OpenGL at render time.
                 image = image.convert("RGBA")
-                factor = 2 if variable in ("EXTRA_DATA", "TEXTURE_DATA") else 4
-                image = image.resize(
-                    (image.width // factor, image.height // factor),
-                    Image.Resampling.NEAREST,
-                )
-                image = image.quantize(
-                    colors=32,
-                    method=Image.Quantize.FASTOCTREE,
-                    dither=Image.Dither.NONE,
-                )
                 image.save(args.output / filename, format="PNG", optimize=True)
         except Exception as exc:
             print(f"Could not decode {variable}: {exc}", file=sys.stderr)

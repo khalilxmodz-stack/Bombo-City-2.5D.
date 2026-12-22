@@ -3,7 +3,7 @@
     void sprite(const Sprite& s,float x,float y,float w,float h,float angle=0,float alpha=1) {
         const Atlas& a = s.atlas==1?extra:(s.atlas==2?walk:sprites);
         if(!a.id || a.width<=0 || a.height<=0) return;
-        const float sourceScale=s.atlas==1?0.5f:0.25f;
+        const float sourceScale=1.0f;
         const float u0=(s.x*sourceScale)/a.width,u1=((s.x+s.w)*sourceScale)/a.width;
         const float v0=(s.y*sourceScale)/a.height,v1=((s.y+s.h)*sourceScale)/a.height;
         glBindTexture(GL_TEXTURE_2D,a.id); glColor4f(1,1,1,alpha);
@@ -33,7 +33,7 @@
             rect(x0,y0,w,h,fallback); return;
         }
         glBindTexture(GL_TEXTURE_2D,ground.id); glColor4f(1,1,1,1);
-        const float u0=(s.x*.5f)/ground.width,u1=(s.x*.5f+128.0f)/ground.width,v0=0,v1=1;
+        const float u0=s.x/ground.width,u1=(s.x+256.0f)/ground.width,v0=0,v1=1;
         glBegin(GL_QUADS); glTexCoord2f(u0,v0);glVertex2f(x0,y0);glTexCoord2f(u1,v0);glVertex2f(x0+w,y0);
         glTexCoord2f(u1,v1);glVertex2f(x0+w,y0+h);glTexCoord2f(u0,v1);glVertex2f(x0,y0+h);glEnd();
     }
