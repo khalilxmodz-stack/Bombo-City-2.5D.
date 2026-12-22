@@ -72,6 +72,21 @@
         const int minRow=static_cast<int>(std::floor((top-ROAD)/CELL))-1,maxRow=static_cast<int>(std::ceil((top+renderer.height+ROAD)/CELL))+1;
         for(int i=minCell;i<=maxCell;i++){float roadW=(std::abs(i)%4==0)?ROAD*1.42f:ROAD;for(float y=std::floor((top-400)/256)*256;y<top+renderer.height+500;y+=256){renderer.tile(0,i*CELL-roadW/2,y,roadW,256);renderer.tile(256,i*CELL-roadW/2-15,y,15,256);renderer.tile(256,i*CELL+roadW/2,y,15,256);}}
         for(int j=minRow;j<=maxRow;j++){float roadW=(std::abs(j)%4==0)?ROAD*1.42f:ROAD;for(float x=std::floor((left-400)/256)*256;x<left+renderer.width+500;x+=256){renderer.tile(0,x,j*CELL-roadW/2,256,roadW);renderer.tile(256,x,j*CELL-roadW/2-15,256,15);renderer.tile(256,x,j*CELL+roadW/2,256,15);}}
+        // Road markings and curb edges improve the city read without any 3D geometry.
+        for(int i=minCell;i<=maxCell;i++){
+            const float x=i*CELL;
+            renderer.worldLine({x-ROAD/2,cameraY-renderer.height/2.0f},{x-ROAD/2,cameraY+renderer.height/2.0f},{.66f,.70f,.62f,.42f},2);
+            renderer.worldLine({x+ROAD/2,cameraY-renderer.height/2.0f},{x+ROAD/2,cameraY+renderer.height/2.0f},{.66f,.70f,.62f,.42f},2);
+            for(float y=std::floor(top/112.0f)*112.0f;y<top+renderer.height+112;y+=112)
+                renderer.worldRect(x-2,y,4,30,{.88f,.76f,.43f,.78f});
+        }
+        for(int j=minRow;j<=maxRow;j++){
+            const float y=j*CELL;
+            renderer.worldLine({cameraX-renderer.width/2.0f,y-ROAD/2},{cameraX+renderer.width/2.0f,y-ROAD/2},{.66f,.70f,.62f,.42f},2);
+            renderer.worldLine({cameraX-renderer.width/2.0f,y+ROAD/2},{cameraX+renderer.width/2.0f,y+ROAD/2},{.66f,.70f,.62f,.42f},2);
+            for(float x=std::floor(left/112.0f)*112.0f;x<left+renderer.width+112;x+=112)
+                renderer.worldRect(x,y-2,30,4,{.88f,.76f,.43f,.78f});
+        }
         for(auto& z:zones){float sx=z.p.x-cameraX+renderer.width/2.0f,sy=z.p.y-cameraY+renderer.height/2.0f;renderer.circle(sx,sy,z.radius,z.captured?Color{.2f,.9f,.6f,.18f}:Color{.95f,.35f,.3f,.18f},false);}
         struct Item{float y;int type;size_t index;};std::vector<Item> items;items.reserve(buildings.size()+props.size()+cars.size()+npcs.size()+1);
         const float pad=400;for(size_t i=0;i<buildings.size();i++){auto& b=buildings[i];if(std::abs(b.p.x-cameraX)<renderer.width/2+pad&&std::abs(b.p.y-cameraY)<renderer.height/2+pad)items.push_back({b.p.y+b.h*.24f,0,i});}

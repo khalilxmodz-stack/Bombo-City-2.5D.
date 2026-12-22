@@ -16,24 +16,63 @@
         return false;
     }
     void handleEvent(const SDL_Event& e) {
-        if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_SIZE_CHANGED)renderer.resize(e.window.data1,e.window.data2);
+        if(e.type==SDL_WINDOWEVENT&&e.window.event==SDL_WINDOWEVENT_SIZE_CHANGED){
+            int w=0,h=0;SDL_GetRendererOutputSize(renderer.native,&w,&h);
+            renderer.resize(w>0?w:e.window.data1,h>0?h:e.window.data2);
+        }
         if(e.type==SDL_KEYDOWN&&!e.key.repeat){SDL_Keycode k=e.key.keysym.sym;
             if(k==SDLK_ESCAPE){if(screen==Screen::Playing)screen=Screen::Paused;else if(screen==Screen::Paused)screen=Screen::Playing;else if(screen==Screen::Map||screen==Screen::Shop)screen=Screen::Playing;}
             if(screen==Screen::Playing){if(k==SDLK_e)enterVehicle();if(k==SDLK_r)reload();if(k==SDLK_m)screen=Screen::Map;if(k==SDLK_b)screen=Screen::Shop;if(k==SDLK_q)cycleWeapon();if(k==SDLK_SPACE)player.invulnerable=.28f;
                 if(k>=SDLK_1&&k<=SDLK_4){int id=static_cast<int>(k-SDLK_1);if(weapons[id].owned)player.weapon=id;}if(k==SDLK_d)startDelivery();}
             if(k==SDLK_RETURN&&screen==Screen::Menu)startGame();
         }
-        if(e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT){mouseDown=true;pointer(e.button.x,e.button.y,true);}
-        if(e.type==SDL_MOUSEBUTTONUP&&e.button.button==SDL_BUTTON_LEFT){mouseDown=false;fireHeld=false;}
-        if(e.type==SDL_MOUSEMOTION){lastPointerX=e.motion.x;lastPointerY=e.motion.y;}
-        if(e.type==SDL_FINGERDOWN||e.type==SDL_FINGERMOTION||e.type==SDL_FINGERUP){touchMode=true;int x=static_cast<int>(e.tfinger.x*renderer.width),y=static_cast<int>(e.tfinger.y*renderer.height);
-            if(e.type==SDL_FINGERDOWN) pointer(x,y,true);
-            if(e.type==SDL_FINGERMOTION) touchMove(x,y);
-            if(e.type==SDL_FINGERUP){moveInput={};moveHeld=false;fireHeld=false;}}
+        if(!touchMode&&e.type==SDL_MOUSEBUTTONDOWN&&e.button.button==SDL_BUTTON_LEFT){mouseDown=true;pointer(e.button.x,e.button.y,true);}
+        if(e.type==SDL_MOUSEBUTTONUP&&e.button.button==SDL_BUTTON_LEFT){mouseDown=false;if(!touchMode)fireHeld=false;}
+        if(!touchMode&&e.type==SDL_MOUSEMOTION){lastPointerX=e.motion.x;lastPointerY=e.motion.y;}
+        if(e.type==SDL_FINGERDOWN||e.type==SDL_FINGERMOTION||e.type==SDL_FINGERUP){
+            touchMode=true;handleTouch(e.type,e.tfinger);
+        }
+    }
+    bool nearTouch(int x,int y,int cx,int cy,int radius=40) const {
+        const int dx=x-cx,dy=y-cy;return dx*dx+dy*dy<=radius*radius;
+    }
+    void updateTouchJoystick(int x,int y) {
+        const float dx=static_cast<float>(x)-joystickCenter.x,dy=static_cast<float>(y)-joystickCenter.y;
+        const float len=std::sqrt(dx*dx+dy*dy),radius=62.0f,scale=len>radius?radius/len:1.0f;
+        moveInput={clampf(dx*scale/radius,-1,1),clampf(dy*scale/radius,-1,1)};
+        if(std::hypot(moveInput.x,moveInput.y)<.13f)moveInput={};
+        moveHeld=true;
+    }
+    void handleTouch(Uint32 eventType,const SDL_TouchFingerEvent& finger) {
+        const int x=static_cast<int>(finger.x*renderer.width),y=static_cast<int>(finger.y*renderer.height);
+        const int w=renderer.width,h=renderer.height;
+        if(eventType==SDL_FINGERDOWN){
+            if(screen!=Screen::Playing){pointer(x,y,true);return;}
+            // Floating left joystick; separate finger tracking allows simultaneous movement and fire.
+            if(x<w*.47f&&y>h*.40f&&joystickFinger<0){
+                joystickFinger=finger.fingerId;joystickActive=true;joystickCenter={static_cast<float>(x),static_cast<float>(y)};
+                updateTouchJoystick(x,y);return;
+            }
+            if(nearTouch(x,y,w-78,h-94,42)){fireFinger=finger.fingerId;fireHeld=true;return;}
+            if(nearTouch(x,y,w-166,h-94,39)){enterVehicle();return;}
+            if(nearTouch(x,y,w-78,h-178,37)){reload();return;}
+            if(nearTouch(x,y,w-166,h-178,37)){cycleWeapon();return;}
+            if(nearTouch(x,y,w-254,h-94,37)){player.invulnerable=.28f;return;}
+            if(nearTouch(x,y,w-78,h-250,35)){screen=Screen::Map;return;}
+            if(nearTouch(x,y,w-166,h-250,35)){screen=Screen::Shop;return;}
+            if(nearTouch(x,y,w-254,h-250,35)){screen=Screen::Paused;return;}
+            if(hit(x,y,w/2-95,h-178,190,26)){startDelivery();return;}
+            touchAim={cameraX+x-w/2.0f,cameraY+y-h/2.0f};touchAimValid=true;
+            player.angle=angleTo(player.car>=0?cars[static_cast<size_t>(player.car)].p:player.p,touchAim);
+        } else if(eventType==SDL_FINGERMOTION){
+            if(finger.fingerId==joystickFinger)updateTouchJoystick(x,y);
+        } else if(eventType==SDL_FINGERUP){
+            if(finger.fingerId==joystickFinger){joystickFinger=-1;joystickActive=false;moveInput={};moveHeld=false;}
+            if(finger.fingerId==fireFinger){fireFinger=-1;fireHeld=false;}
+        }
     }
     void pointer(int x,int y,bool down) {
-        lastPointerX=x;lastPointerY=y;
-        if(!down)return;
+        lastPointerX=x;lastPointerY=y;if(!down)return;
         if(screen==Screen::Menu){if(hit(x,y,renderer.width/2-150,renderer.height/2+112,300,48))startGame();return;}
         if(screen==Screen::Paused){if(hit(x,y,renderer.width/2-110,renderer.height/2+35,220,44))screen=Screen::Playing;else if(hit(x,y,renderer.width/2-110,renderer.height/2+90,220,40))restart();return;}
         if(screen==Screen::GameOver){if(hit(x,y,renderer.width/2-120,renderer.height/2+40,240,46))restart();return;}
@@ -42,14 +81,9 @@
         if(hit(x,y,renderer.width-190,160,175,26)){screen=Screen::Map;return;}
         if(hit(x,y,renderer.width-190,190,175,26)){screen=Screen::Shop;return;}
         if(hit(x,y,renderer.width/2-95,renderer.height-178,190,26)){startDelivery();return;}
-        if(touchMode){const int h=renderer.height;auto near=[&](int cx,int cy){return std::hypot(static_cast<float>(x-cx),static_cast<float>(y-cy))<38.0f;};
-            if(x<165&&y>h-180){moveHeld=true;moveInput={clampf((x-82)/65.0f,-1,1),clampf((y-(h-95))/65.0f,-1,1)};return;}
-            if(near(renderer.width-72,h-90)){fireHeld=true;return;}if(near(renderer.width-145,h-90)){enterVehicle();return;}
-            if(near(renderer.width-72,h-162)){reload();return;}if(near(renderer.width-145,h-162)){cycleWeapon();return;}if(near(renderer.width-218,h-162)){player.invulnerable=.25f;return;}}
         if(screen==Screen::Playing)fireHeld=true;
     }
     bool hit(int x,int y,int rx,int ry,int rw,int rh) const {return x>=rx&&y>=ry&&x<=rx+rw&&y<=ry+rh;}
-    void touchMove(int x,int y){if(!touchMode)return;if(x<190&&y>renderer.height-210){moveHeld=true;moveInput={clampf((x-82)/65.0f,-1,1),clampf((y-(renderer.height-95))/65.0f,-1,1)};}}
     void startGame(){if(screen==Screen::Menu){screen=Screen::Playing;notice("WELCOME TO BOMBO CITY");}}
     void startDelivery(){if(player.car<0){notice("ENTER A WORKING ROAD CAR FIRST");return;}Vehicle& c=cars[static_cast<size_t>(player.car)];if(c.tank||c.aircraft||c.destroyed){notice("THIS VEHICLE CANNOT BE DELIVERED");return;}delivery=true;deliveryTarget={5*CELL,-2*CELL};deliveryReward=900;hasGps=true;gps=deliveryTarget;gpsLabel="CAR DELIVERY";notice("DELIVERY STARTED - FOLLOW GPS");}
     void enterVehicle(){if(player.car>=0){Vehicle& v=cars[static_cast<size_t>(player.car)];if(v.aircraft&&v.airborne){notice("LAND BEFORE EXITING AIRCRAFT");return;}player.p={v.p.x+std::cos(v.angle+PI/2)*42,v.p.y+std::sin(v.angle+PI/2)*42};v.controlled=false;v.playerOwned=false;player.car=-1;notice("EXITED VEHICLE");return;}
@@ -71,14 +105,25 @@
     void update(float dt) {
         if(screen!=Screen::Playing)return;
         const Uint8* keys=SDL_GetKeyboardState(nullptr);Vec2 dir=moveInput;
-        if(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_UP]) dir.y-=1;
-        if(keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_DOWN]) dir.y+=1;
-        if(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT]) dir.x-=1;
-        if(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT]) dir.x+=1;
+        if(keys[SDL_SCANCODE_W]||keys[SDL_SCANCODE_UP])dir.y-=1;
+        if(keys[SDL_SCANCODE_S]||keys[SDL_SCANCODE_DOWN])dir.y+=1;
+        if(keys[SDL_SCANCODE_A]||keys[SDL_SCANCODE_LEFT])dir.x-=1;
+        if(keys[SDL_SCANCODE_D]||keys[SDL_SCANCODE_RIGHT])dir.x+=1;
         dir=normalized(dir);
-        const int mx=lastPointerX,my=lastPointerY;Vec2 aim{cameraX+mx-renderer.width/2.0f,cameraY+my-renderer.height/2.0f};
-        if(touchMode&&fireHeld&&length(moveInput)>.15f) player.angle=std::atan2(moveInput.y,moveInput.x);
-        else if(!touchMode||mouseDown||mx!=0||my!=0) player.angle=angleTo(player.car>=0?cars[static_cast<size_t>(player.car)].p:player.p,aim);
+        const int mx=lastPointerX,my=lastPointerY;
+        Vec2 aim{cameraX+mx-renderer.width/2.0f,cameraY+my-renderer.height/2.0f};
+        if(touchMode){
+            if(touchAimValid)player.angle=angleTo(player.car>=0?cars[static_cast<size_t>(player.car)].p:player.p,touchAim);
+            if(fireHeld){
+                // Phone aiming: softly auto-track the nearest hostile in front of the player.
+                float best=760.0f;Npc* target=nullptr;
+                for(auto& n:npcs)if(n.alive&&(n.type==1||n.type==2)){
+                    float d=distance(n.p,player.p);if(d<best){best=d;target=&n;}
+                }
+                if(target)player.angle=angleTo(player.car>=0?cars[static_cast<size_t>(player.car)].p:player.p,target->p);
+            }
+        } else if(mouseDown||mx!=0||my!=0)player.angle=angleTo(player.car>=0?cars[static_cast<size_t>(player.car)].p:player.p,aim);
         player.shootTimer=std::max(0.0f,player.shootTimer-dt);player.invulnerable=std::max(0.0f,player.invulnerable-dt);
         if(player.reloading){player.reloadTimer-=dt;if(player.reloadTimer<=0)finishReload();}
         if(fireHeld||mouseDown)firePlayer();
+

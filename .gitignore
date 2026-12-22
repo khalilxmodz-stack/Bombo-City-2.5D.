@@ -1,7 +1,10 @@
 build/
-bombo_save.dat
+android/.gradle/
+android/local.properties
+android/app/build/
+third_party/SDL/
 *.o
 *.a
 *.so
 *.exe
-assets/source/index.html
+bombo_save.dat

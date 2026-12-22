@@ -5,7 +5,7 @@ public:
     Renderer renderer; Screen screen=Screen::Menu; Player player; std::vector<Building> buildings; std::vector<Prop> props; std::vector<Vehicle> cars; std::vector<Npc> npcs; std::vector<Bullet> bullets; std::vector<Territory> zones;
     std::array<Weapon,7> weapons; std::vector<int> owned; Vec2 gps{}; bool hasGps=false; std::string gpsLabel="NO DESTINATION";
     int guardsRemaining=4; float cameraX=-72,cameraY=28,saveTimer=0,policeTimer=0,toastTime=0; std::string toastMessage="";
-    bool touchMode=false,mouseDown=false,fireHeld=false,moveHeld=false; Vec2 moveInput{}; int lastPointerX=0,lastPointerY=0; bool delivery=false; Vec2 deliveryTarget{4*CELL,-3*CELL}; int deliveryReward=900;
+    bool touchMode=false,mouseDown=false,fireHeld=false,moveHeld=false; Vec2 moveInput{},joystickCenter{}; SDL_FingerID joystickFinger=-1,fireFinger=-1; bool joystickActive=false; Vec2 touchAim{}; bool touchAimValid=false; int lastPointerX=0,lastPointerY=0; bool delivery=false; Vec2 deliveryTarget{4*CELL,-3*CELL}; int deliveryReward=900;
     std::mt19937 rng{0xB0B0C17u};
 
     Game() { setupWeapons(); }
@@ -22,10 +22,10 @@ public:
         weapons[6]={"DOUBLE MACHINEGUN",100,0,0,12,.075f,930,.085f,2.75f,2,17500,false,false,{432,563,294,126,0}};
     }
     bool init(const std::string& assetRoot) {
-        const bool hasSprites=renderer.sprites.load(assetRoot+"/atlases/sprites.png");
-        const bool hasGround=renderer.ground.load(assetRoot+"/atlases/ground.png");
-        const bool hasExtra=renderer.extra.load(assetRoot+"/atlases/extra.png");
-        const bool hasWalk=renderer.walk.load(assetRoot+"/atlases/walk.png");
+        const bool hasSprites=renderer.sprites.load(assetRoot+"/atlases/sprites.png",renderer.native);
+        const bool hasGround=renderer.ground.load(assetRoot+"/atlases/ground.png",renderer.native);
+        const bool hasExtra=renderer.extra.load(assetRoot+"/atlases/extra.png",renderer.native);
+        const bool hasWalk=renderer.walk.load(assetRoot+"/atlases/walk.png",renderer.native);
         if(!(hasSprites&&hasGround&&hasExtra&&hasWalk))
             std::cerr << "Some original atlases are missing. Using built-in placeholder art; run tools/extract_assets.py with the original KIX CITY HTML to restore them.\n";
         generateCity(); createTraffic(); spawnNPCs(); loadSave(); cameraX=player.p.x; cameraY=player.p.y; return true;
@@ -37,9 +37,20 @@ public:
         case 8:return {84,317,150,286,1};case 9:return {386,307,171,320,1};case 10:return {658,307,260,283,1};case 11:return {951,307,301,289,1};default:return {132,12,153,314,0};}
     }
     Sprite buildingSprite(int id) const {
-        switch(id){case 0:return {92,702,237,298,0};case 1:return {464,705,232,294,0};case 2:return {819,713,305,286,0};case 3:return {0,940,314,314,1};
-        case 4:return {314,940,313,314,1};case 5:return {627,940,313,314,1};case 6:return {627,627,313,313,1};case 7:return {940,627,314,313,1};
-        case 8:return {0,627,314,313,1};case 9:return {314,627,313,313,1};default:return {464,705,232,294,0};}
+        // Exact source rectangles from the original SPR / SPR2 tables.
+        switch(id){
+            case 0:return {92,702,237,298,0};       // shop
+            case 1:return {464,705,232,294,0};      // apartment
+            case 2:return {819,713,305,286,0};      // warehouse
+            case 3:return {0,627,314,313,1};        // policeHQ
+            case 4:return {314,627,313,313,1};      // militaryBase
+            case 5:return {627,627,313,313,1};      // convenience
+            case 6:return {940,627,314,313,1};      // restaurant
+            case 7:return {0,940,314,314,1};        // apartmentHigh
+            case 8:return {314,940,313,314,1};      // office
+            case 9:return {627,940,313,314,1};      // warehouse2
+            default:return {92,702,237,298,0};
+        }
     }
     void generateCity() {
         buildings.clear();props.clear();zones.clear();
@@ -50,7 +61,7 @@ public:
             Vec2 center{i*CELL+CELL*.5f,j*CELL+CELL*.5f}; const float r=static_cast<float>((i*127+j*311+99173)&0xffff)/65535.0f;
             const bool specialPolice=i==-1&&j==-1, specialMilitary=i==3&&j==2, airport=i==-4&&j==3, harbor=i==7&&j==-7;
             const bool specialService=(i==5&&j==-4)||(i==-7&&j==-2)||(i==1&&j==-6)||(i==-6&&j==1)||(i==7&&j==3);
-            if(specialPolice||specialMilitary||airport||harbor||specialService){int spr=specialPolice?8:(specialMilitary?9:(airport?4:(harbor?5:((i==1&&j==-6)?4:((i==-7&&j==-2)?1:6)))));
+            if(specialPolice||specialMilitary||airport||harbor||specialService){int spr=specialPolice?3:(specialMilitary?4:(airport?8:(harbor?9:((i==1&&j==-6)?8:((i==-7&&j==-2)?7:((i==-6&&j==1)?0:6))))));
                 buildings.push_back({center,326,326,spr,!specialPolice&&!specialMilitary,specialPolice?"CENTRAL POLICE HQ":(specialMilitary?"DEFENCE COMMAND":(airport?"KIX INTERNATIONAL AIRPORT":(harbor?"NORTH HARBOR":"SPECIAL BUILDING")))});
                 if(specialMilitary){props.push_back({{center.x-180,center.y+180},3,1});props.push_back({{center.x+180,center.y+180},3,1});}
                 if(airport){props.push_back({{center.x,center.y+90},4,1});}

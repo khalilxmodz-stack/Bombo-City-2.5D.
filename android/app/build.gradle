@@ -1,0 +1,61 @@
+plugins {
+    id 'com.android.application'
+}
+android {
+    namespace 'com.bombocity.game'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.bombocity.game'
+        minSdk 23
+        targetSdk 35
+        versionCode 3
+        versionName '0.2.1'
+        ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
+        externalNativeBuild {
+            cmake {
+                cppFlags '-std=c++17 -fexceptions -frtti'
+                arguments '-DANDROID_STL=c++_shared'
+            }
+        }
+    }
+    sourceSets {
+        main {
+            java.srcDirs += ['../../third_party/SDL/android-project/app/src/main/java']
+            res.srcDirs += ['../../third_party/SDL/android-project/app/src/main/res']
+            assets.srcDirs += ["$buildDir/generated/bomboAssets"]
+            assets.srcDirs += ['../../assets']
+        }
+    }
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
+    buildTypes {
+        debug { debuggable true }
+        release { minifyEnabled false }
+    }
+    packaging { jniLibs { useLegacyPackaging true } }
+}
+tasks.register('extractBomboAtlases') {
+    def partsDir = file('../../assets/atlas-parts')
+    def outputDir = file("$buildDir/generated/bomboAssets")
+    inputs.dir(partsDir)
+    outputs.dir(outputDir)
+    doLast {
+        def parts = partsDir.exists() ? partsDir.listFiles().findAll { it.name.startsWith('part') }.sort { it.name } : []
+        if (!parts.isEmpty()) {
+            def encoded = parts.collect { it.getText('UTF-8').trim() }.join()
+            def archive = file("$buildDir/atlas-cache/original-atlases.zip")
+            archive.parentFile.mkdirs()
+            archive.bytes = encoded.decodeBase64()
+            copy { from zipTree(archive); into outputDir }
+        }
+    }
+}
+tasks.configureEach { task ->
+    if (task.name.startsWith('merge') && task.name.endsWith('Assets')) {
+        task.dependsOn('extractBomboAtlases')
+    }
+}

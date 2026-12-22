@@ -1,4 +1,4 @@
-name: Bombo City native build
+name: Bombo City native builds
 on:
   push:
     branches: [main]
@@ -11,10 +11,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install build dependencies
+      - name: Install SDL2 and build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake pkg-config libsdl2-dev libsdl2-image-dev libgl1-mesa-dev python3 python3-pil
+          sudo apt-get install -y build-essential cmake pkg-config libsdl2-dev python3
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
@@ -26,4 +26,35 @@ jobs:
         with:
           name: bombo-city-linux
           path: build/bombo-city
+          if-no-files-found: error
+
+  android-apk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch SDL2 Android project
+        run: |
+          mkdir -p third_party
+          git clone --depth 1 --branch release-2.30.0 https://github.com/libsdl-org/SDL.git third_party/SDL
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK, NDK and CMake
+        uses: android-actions/setup-android@v3
+      - name: Install Android build packages
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build installable debug APK (ARM32 + ARM64)
+        run: gradle --no-daemon -p android assembleDebug
+      - name: Upload Android APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: bombo-city-android-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
